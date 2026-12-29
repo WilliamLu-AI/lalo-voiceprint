@@ -28,3 +28,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 可单独复制生成的 EXE 到桌面使用。
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE) 开源。
