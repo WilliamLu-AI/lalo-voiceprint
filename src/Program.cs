@@ -13,9 +13,9 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-[assembly: AssemblyTitle("Lalo 声纹录制")]
+[assembly: AssemblyTitle("Lalo 声纹录制 · WebRTC")]
 [assembly: AssemblyProduct("Lalo Voiceprint")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace Lalo.Voiceprint
 {
@@ -38,6 +38,7 @@ namespace Lalo.Voiceprint
 
         private readonly Window window;
         private readonly Window floating;
+        private readonly NoiseControls noise;
         private Window VisibleWindow { get { return floating.IsVisible ? floating : window; } }
         private readonly ComboBox devices;
         private readonly Button record, refresh, locate;
@@ -82,6 +83,7 @@ namespace Lalo.Voiceprint
             window.Closing += OnClosing;
 
             floating = LoadWindow("FloatingBar.xaml");
+            noise = new NoiseControls(window, floating);
             floating.DataContext = new { Record = record, Action = action, Dot = dot, Glyph = glyph,
                                          Status = status, Time = time, Tenths = tenths };
             ((Button)window.FindName("Float")).Click += ShowFloating;
@@ -157,6 +159,7 @@ namespace Lalo.Voiceprint
             record.Background = Brush(active ? "#CD3345" : "#315BD9");
             glyph.CornerRadius = new CornerRadius(active ? 3 : 8);
             devices.IsEnabled = refresh.IsEnabled = !active;
+            noise.SetRecording(active);
         }
 
         private void Stop()
@@ -176,6 +179,7 @@ namespace Lalo.Voiceprint
 
             var selected = (AudioInput.Device)devices.SelectedItem;
             var recording = new Recording();
+            int targetDb = noise.TargetDb;
             var source = new CancellationTokenSource();
             session = source;
             savedFile = null;
@@ -190,7 +194,7 @@ namespace Lalo.Voiceprint
 
             try
             {
-                await Task.Run(() => recording.Capture(selected.Id, desktop, source.Token,
+                await Task.Run(() => recording.Capture(selected.Id, desktop, targetDb, source.Token,
                     (samples, peak) => window.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (session == source) ShowFrame(samples, peak);

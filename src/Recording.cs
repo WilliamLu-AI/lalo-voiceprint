@@ -13,7 +13,7 @@ namespace Lalo.Voiceprint
         public long SampleCount { get; private set; }
         private int maxPeak;
 
-        public void Capture(int device, string desktop, CancellationToken stop, Action<long, int> onFrame)
+        public void Capture(int device, string desktop, int targetDb, CancellationToken stop, Action<long, int> onFrame)
         {
             if (!Directory.Exists(desktop)) throw new DirectoryNotFoundException("没有找到 Windows 桌面目录。");
             string stem = "lalo-voiceprint_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
@@ -24,19 +24,31 @@ namespace Lalo.Voiceprint
                 WriteHeader(writer, 0);
                 try
                 {
-                    using (var input = new AudioInput())
-                        input.Record(device, stop, (buffer, count) =>
-                        {
-                            if (SampleCount * 2 + count > uint.MaxValue - 36)
-                                throw new InvalidOperationException("录音已达到 WAV 文件的大小上限。");
-                            writer.Write(buffer, 0, count);
-                            SampleCount += count / 2;
-                            int peak = 0;
-                            for (int i = 0; i < count; i += 2)
-                                peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(buffer, i)));
-                            maxPeak = Math.Max(maxPeak, peak);
-                            onFrame(SampleCount, peak);
-                        });
+                    int peak = 0;
+                    var processor = new PcmProcessor(targetDb, (buffer, count) =>
+                    {
+                        if (SampleCount * 2 + count > uint.MaxValue - 36)
+                            throw new InvalidOperationException("录音已达到 WAV 文件的大小上限。");
+                        writer.Write(buffer, 0, count);
+                        SampleCount += count / 2;
+                        for (int i = 0; i < count; i += 2)
+                            peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(buffer, i)));
+                        maxPeak = Math.Max(maxPeak, peak);
+                    });
+                    try
+                    {
+                        using (var input = new AudioInput())
+                            input.Record(device, stop, (buffer, count) =>
+                            {
+                                peak = 0;
+                                processor.Write(buffer, count);
+                                onFrame(SampleCount, peak);
+                            });
+                    }
+                    finally
+                    {
+                        processor.Finish();
+                    }
                 }
                 catch (Exception error)
                 {
