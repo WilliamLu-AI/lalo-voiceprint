@@ -1,0 +1,15 @@
+/build/
+/dist/
+/.vs/
+*.user
+*.wav
+*.pcm
+*.part
+*.partial
+*.flac
+*.aac
+*.mp3
+*.m4a
+*.ogg
+*.wma
+*.log
